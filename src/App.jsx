@@ -13,6 +13,7 @@ import Navbar from './components/Navbar';
 import HatirlatmaBandi from './components/HatirlatmaBandi';
 import DestekSorulari, { SecimOzeti } from './components/DestekSorulari';
 import FortunoLogo from './components/FortunoLogo';
+import SohbetMetni from './components/SohbetMetni';
 import { KurumKapak } from './components/KurumLogo';
 import { supportData, basvuruTakvimi, etkinlikler, ulusalIstatistikler, SON_KONTROL } from './data';
 import { api } from './api';
@@ -1031,13 +1032,15 @@ export default function App({ user, onLogout }) {
             <div className={`flex-1 p-4 overflow-y-auto space-y-3 ${dark ? 'bg-slate-900' : 'bg-slate-50/50'}`}>
               {chatMessages.map(msg => (
                 <div key={msg.id} className={`chat-bubble flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[85%] rounded-2xl p-3 text-xs font-medium leading-relaxed whitespace-pre-wrap ${msg.sender === 'user'
+                  <div className={`max-w-[85%] rounded-2xl p-3 text-xs font-medium leading-relaxed ${msg.sender === 'user'
                       ? 'bg-bronz-600 text-white rounded-tr-none'
                       : dark
                         ? 'bg-slate-800 text-slate-200 shadow-sm border border-slate-700 rounded-tl-none'
                         : 'bg-white text-slate-800 shadow-sm border border-slate-100 rounded-tl-none'
                     }`}>
-                    {msg.text}
+                    {msg.sender === 'user'
+                      ? <span className="whitespace-pre-wrap">{msg.text}</span>
+                      : <SohbetMetni text={msg.text} />}
                   </div>
                 </div>
               ))}
