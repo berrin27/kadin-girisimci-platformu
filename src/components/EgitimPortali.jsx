@@ -25,14 +25,15 @@ const YOL = [
 // Profildeki aşamaya göre önerilen başlangıç adımı
 const ONERILEN_ADIM = { fikir: 1, yeni_kurulmus: 1, buyume: 2, kriz_donemi: 2, kokenlesik: 3 };
 
-export default function EgitimPortali({ dark }) {
+export default function EgitimPortali({ dark, user }) {
   const [konu, setKonu] = useState('hepsi');
   const [secilenAdim, setSecilenAdim] = useState(null);
   const [onerilen, setOnerilen] = useState(null);
 
   useEffect(() => {
+    if (!user) return;
     api.profile.get().then(({ profile }) => setOnerilen(ONERILEN_ADIM[profile.asama] || null)).catch(() => {});
-  }, []);
+  }, [user]);
 
   const liste = useMemo(() => egitimler.filter(e =>
     (konu === 'hepsi' || e.konu === konu) && (!secilenAdim || e.adim === secilenAdim),

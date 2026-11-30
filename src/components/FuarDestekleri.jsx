@@ -67,7 +67,7 @@ const benimEtkinligim = (e) => ({
 
 const BOS_ETKINLIK = { baslik: '', tarih: '', saat: '', konum: '', link: '', notlar: '' };
 
-export default function FuarDestekleri({ dark }) {
+export default function FuarDestekleri({ dark, user, girisIste }) {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('Tümü');
   const [statusFilter, setStatusFilter] = useState('Güncel');
@@ -90,9 +90,18 @@ export default function FuarDestekleri({ dark }) {
   }, [selectedEvent, formAcik]);
 
   useEffect(() => {
+    if (!user) return; // misafirde kişisel takip listesi yok
     api.favorites.list('fuar').then(({ ids }) => setFavoriteIds(ids)).catch(() => {});
     api.events.list().then(({ events }) => setBenimkiler(events)).catch(() => {});
-  }, []);
+  }, [user]);
+
+  // Kişisel veri gerektiren işlemlerde misafire giriş penceresi açılır
+  const girisGerekli = (sebep) => {
+    if (user) return false;
+    setSelectedEvent(null);
+    girisIste?.({ sebep, hedef: 'fuar' });
+    return true;
+  };
 
   const pageBg = 'bg-transparent';
   const surface = dark ? 'bg-slate-900 border-slate-700' : 'yuzey bg-yuzey border-white/10 shadow-soft';
@@ -124,6 +133,7 @@ export default function FuarDestekleri({ dark }) {
 
   // İyimser güncelleme; hata olursa sunucudaki listeyle yeniden senkronlanır
   const toggleFavorite = (eventId) => {
+    if (girisGerekli('Etkinlikleri takip etmek için')) return;
     const isFav = favoriteIds.includes(eventId);
     setFavoriteIds((prev) => isFav ? prev.filter((id) => id !== eventId) : [...prev, eventId]);
     (isFav ? api.favorites.remove('fuar', eventId) : api.favorites.add('fuar', eventId))
@@ -189,14 +199,14 @@ export default function FuarDestekleri({ dark }) {
 
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setShowFavoritesOnly((prev) => !prev)}
+              onClick={() => { if (!girisGerekli('Takip ettiğin etkinlikleri görmek için')) setShowFavoritesOnly((prev) => !prev); }}
               className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${showFavoritesOnly ? 'border-defne-200 bg-defne-100 text-defne-800' : dark ? 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}
             >
               <Bookmark className="w-4 h-4" />
               {showFavoritesOnly ? 'Takibim: Açık' : 'Takip Ettiklerim'}
             </button>
             <button
-              onClick={() => { setFormAcik(true); setFormHata(''); }}
+              onClick={() => { if (girisGerekli('Kendi etkinliğini eklemek için')) return; setFormAcik(true); setFormHata(''); }}
               className="inline-flex items-center gap-2 rounded-xl bg-bronz-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95"
             >
               <Plus className="w-4 h-4" />

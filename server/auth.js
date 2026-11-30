@@ -27,6 +27,7 @@ export async function hashPassword(password) {
 }
 
 export async function verifyPassword(password, stored) {
+  if (!stored) return false; // yalnızca Google ile açılmış hesap
   const [algo, saltHex, hashHex] = stored.split('$');
   if (algo !== 'scrypt' || !saltHex || !hashHex) return false;
   const expected = Buffer.from(hashHex, 'hex');
@@ -49,18 +50,39 @@ export function clearSessionCookie(res) {
   res.clearCookie(COOKIE_NAME, { path: '/' });
 }
 
-// Oturum zorunlu rotalar için middleware — req.userId'yi doldurur.
-export function requireAuth(req, res, next) {
+// Cookie'deki oturumu çözer: geçerliyse kullanıcı id'si, cookie yoksa null.
+// Geçersiz/süresi dolmuş oturumda cookie temizlenir ve 'invalid' döner.
+export function sessionUserId(req, res) {
   const token = req.cookies?.[COOKIE_NAME];
-  if (!token) return res.status(401).json({ error: 'Giriş yapmanız gerekiyor.' });
+  if (!token) return null;
   try {
     const payload = jwt.verify(token, SECRET);
     const user = db.prepare('SELECT id FROM users WHERE id = ?').get(Number(payload.sub));
     if (!user) throw new Error('user_not_found'); // hesap silinmiş
-    req.userId = user.id;
-    next();
+    return user.id;
   } catch {
     clearSessionCookie(res);
-    res.status(401).json({ error: 'Oturumunuzun süresi doldu, lütfen tekrar giriş yapın.' });
+    return 'invalid';
   }
+}
+
+// Oturum zorunlu rotalar için middleware — req.userId'yi doldurur.
+export function requireAuth(req, res, next) {
+  const id = sessionUserId(req, res);
+  if (id === null) return res.status(401).json({ error: 'Giriş yapmanız gerekiyor.' });
+  if (id === 'invalid') return res.status(401).json({ error: 'Oturumunuzun süresi doldu, lütfen tekrar giriş yapın.' });
+  req.userId = id;
+  next();
+}
+
+// Arayüze dönen kullanıcı bilgisi
+export function publicUser(userId) {
+  const u = db.prepare('SELECT id, email, password_hash, google_sub, created_at FROM users WHERE id = ?').get(userId);
+  return {
+    id: u.id,
+    email: u.email,
+    createdAt: u.created_at,
+    hasPassword: Boolean(u.password_hash),
+    google: Boolean(u.google_sub),
+  };
 }

@@ -1,11 +1,69 @@
-import React, { useState } from 'react';
-import { Mail, Lock, Loader2, AlertTriangle, Eye, EyeOff } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Mail, Lock, Loader2, AlertTriangle, Eye, EyeOff, X } from 'lucide-react';
 import FortunoLogo from './FortunoLogo';
 import { api } from '../api';
 
-// ── Giriş / Kayıt Ekranı ─────────────────────────────────────────────────────
-export default function GirisEkrani({ onAuthenticated }) {
-  const [mode, setMode] = useState('giris'); // giris | kayit
+// Google Identity Services betiği bir kez yüklenir
+let gisYukleniyor = null;
+function gisYukle() {
+  if (window.google?.accounts?.id) return Promise.resolve();
+  gisYukleniyor ??= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.onload = resolve;
+    s.onerror = () => { gisYukleniyor = null; reject(new Error('gis_yuklenemedi')); };
+    document.head.appendChild(s);
+  });
+  return gisYukleniyor;
+}
+
+// "Google ile devam et" butonu. Sunucuda GOOGLE_CLIENT_ID yoksa hiç görünmez.
+function GoogleButonu({ onCredential }) {
+  const kutu = useRef(null);
+  const geriCagri = useRef(onCredential);
+  geriCagri.current = onCredential;
+  const [hazir, setHazir] = useState(false);
+
+  useEffect(() => {
+    let iptal = false;
+    api.auth.config()
+      .then(async ({ googleClientId }) => {
+        if (!googleClientId) return;
+        await gisYukle();
+        if (iptal || !kutu.current) return;
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: ({ credential }) => geriCagri.current(credential),
+          ux_mode: 'popup',
+        });
+        window.google.accounts.id.renderButton(kutu.current, {
+          theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', locale: 'tr',
+          width: Math.min(kutu.current.offsetWidth || 320, 400),
+        });
+        setHazir(true);
+      })
+      .catch(() => {});
+    return () => { iptal = true; };
+  }, []);
+
+  return (
+    <div className={hazir ? 'mb-5' : ''}>
+      <div ref={kutu} className="flex justify-center min-h-0" />
+      {hazir && (
+        <div className="mt-5 flex items-center gap-3 text-xs font-semibold text-slate-400">
+          <span className="h-px flex-1 bg-krem-200" /> veya e-posta ile <span className="h-px flex-1 bg-krem-200" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Giriş / Kayıt Penceresi ──────────────────────────────────────────────────
+// sebep: pencerenin neden açıldığını anlatan kısa cümle (ör. "Favorilere eklemek için")
+// ilkMod: 'kayit' (varsayılan; misafir çoğunlukla yeni kullanıcıdır) veya 'giris'
+export default function GirisEkrani({ sebep, ilkMod = 'kayit', onAuthenticated, onClose }) {
+  const [mode, setMode] = useState(ilkMod); // giris | kayit
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
@@ -20,6 +78,24 @@ export default function GirisEkrani({ onAuthenticated }) {
     setError('');
     setPassword('');
     setPassword2('');
+  };
+
+  useEffect(() => {
+    const esc = (e) => { if (e.key === 'Escape') onClose?.(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+
+  const googleIleGiris = async (credential) => {
+    setError('');
+    setLoading(true);
+    try {
+      const { user } = await api.auth.google(credential);
+      onAuthenticated(user);
+    } catch (err) {
+      setError(err.message);
+      setLoading(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -37,7 +113,6 @@ export default function GirisEkrani({ onAuthenticated }) {
       onAuthenticated(user);
     } catch (err) {
       setError(err.message);
-    } finally {
       setLoading(false);
     }
   };
@@ -45,25 +120,38 @@ export default function GirisEkrani({ onAuthenticated }) {
   const input = 'w-full rounded-xl border border-krem-200 bg-krem-100 py-3 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-bronz-200';
 
   return (
-    <div className="min-h-screen bg-krem-100 flex items-center justify-center px-4 py-12 font-sans">
+    <div
+      className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-slate-950/60 px-4 py-8 font-sans backdrop-blur-sm sm:items-center"
+      onMouseDown={e => { if (e.target === e.currentTarget) onClose?.(); }}
+      role="dialog" aria-modal="true" aria-labelledby="giris-baslik"
+    >
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="mb-4 inline-flex rounded-[18px] shadow-soft">
-            <FortunoLogo size={60} />
+        <div className="relative rounded-3xl border border-krem-200 bg-white p-7 shadow-[0_10px_30px_rgba(87,59,35,0.12)] sm:p-8">
+          <button
+            type="button" onClick={onClose} aria-label="Kapat" id="giris-kapat-btn"
+            className="absolute right-4 top-4 rounded-full p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <div className="mb-5 flex items-center gap-3">
+            <FortunoLogo size={40} />
+            <div>
+              <div className="text-sm font-black tracking-[0.18em] text-bronz-700">FORTUNO</div>
+              <div className="text-[9px] font-semibold uppercase tracking-[0.28em] text-slate-500">Women Tech AI</div>
+            </div>
           </div>
-          <div className="text-2xl font-black tracking-[0.18em] text-bronz-700">FORTUNO</div>
-          <div className="text-[10px] font-semibold uppercase tracking-[0.28em] text-slate-500">Women Tech AI</div>
-        </div>
-
-        <div className="rounded-3xl border border-krem-200 bg-white p-8 shadow-[0_10px_30px_rgba(87,59,35,0.06)]">
-          <h1 className="text-2xl font-black text-slate-900 mb-1">
-            {isKayit ? 'Hesap Oluştur' : 'Tekrar Hoş Geldin 💜'}
+          <h1 id="giris-baslik" className="text-2xl font-black text-slate-900 mb-1">
+            {isKayit ? 'Ücretsiz Hesap Oluştur' : 'Tekrar Hoş Geldin 💜'}
           </h1>
           <p className="text-sm text-slate-600 mb-6">
-            {isKayit
-              ? 'Profilin, başvuruların ve takip panon güvenle saklansın.'
-              : 'Hibe yolculuğuna kaldığın yerden devam et.'}
+            {sebep
+              ? `${sebep} ${isKayit ? 'ücretsiz hesap oluştur' : 'giriş yap'}.`
+              : isKayit
+                ? 'Profilin, başvuruların ve takip panon güvenle saklansın.'
+                : 'Hibe yolculuğuna kaldığın yerden devam et.'}
           </p>
+
+          <GoogleButonu onCredential={googleIleGiris} />
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <label className="block">

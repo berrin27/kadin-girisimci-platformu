@@ -34,12 +34,19 @@ router.get('/export', (req, res) => {
 });
 
 // Hesabı ve tüm ilişkili verileri kalıcı olarak siler (ON DELETE CASCADE).
-// Yanlışlıkla silmeye karşı şifre teyidi istenir.
+// Yanlışlıkla silmeye karşı şifre teyidi istenir; şifresi olmayan (yalnızca
+// Google ile açılmış) hesaplarda "SİL" yazılması istenir.
 router.delete('/', async (req, res) => {
-  const password = str(req.body?.password, { max: 200, required: true, field: 'Şifre' });
   const user = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.userId);
-  if (!(await verifyPassword(password, user.password_hash))) {
-    return res.status(401).json({ error: 'Şifre hatalı.' });
+  if (!user.password_hash) {
+    if (req.body?.onay !== 'SİL') {
+      return res.status(400).json({ error: 'Onay için kutuya büyük harflerle SİL yaz.' });
+    }
+  } else {
+    const password = str(req.body?.password, { max: 200, required: true, field: 'Şifre' });
+    if (!(await verifyPassword(password, user.password_hash))) {
+      return res.status(401).json({ error: 'Şifre hatalı.' });
+    }
   }
   db.prepare('DELETE FROM users WHERE id = ?').run(req.userId);
   clearSessionCookie(res);

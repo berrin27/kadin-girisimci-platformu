@@ -170,6 +170,13 @@ const MIGRATIONS = [
   UPDATE kanban_cards SET column_id = 'basvuruldu' WHERE column_id = 'beklemede';
   ALTER TABLE kanban_cards ADD COLUMN resmi_sayfa_acildi TEXT NOT NULL DEFAULT '';
   `,
+
+  // 7 — Google ile giriş. Yalnızca Google ile açılan hesaplarda password_hash
+  // boş kalır ('' hiçbir şifreyle eşleşmez, bkz. verifyPassword).
+  `
+  ALTER TABLE users ADD COLUMN google_sub TEXT;
+  CREATE UNIQUE INDEX idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL;
+  `,
 ];
 
 function migrate() {

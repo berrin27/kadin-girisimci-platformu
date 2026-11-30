@@ -9,6 +9,7 @@ import GizlilikGuvenlik from './components/GizlilikGuvenlik';
 import IsPlani from './components/IsPlani';
 import NakitAkisi from './components/NakitAkisi';
 import BilgiSayfasi from './components/BilgiSayfasi';
+import GizlilikPolitikasi from './components/GizlilikPolitikasi';
 import Navbar from './components/Navbar';
 import HatirlatmaBandi from './components/HatirlatmaBandi';
 import DestekSorulari, { SecimOzeti } from './components/DestekSorulari';
@@ -55,7 +56,7 @@ const FOOTER_LINKLERI = [
   ['Şirket', [
     { label: 'Hakkımızda', section: 'hakkimizda' },
     { label: 'İletişim', section: 'iletisim' },
-    { label: 'Gizlilik & Güvenlik', section: 'guvenlik' },
+    { label: 'Gizlilik Politikası', section: 'gizlilik' },
   ]],
   ['Kaynaklar', [
     { label: 'Hibe Rehberi & Kaynakça', section: 'kaynakca' },
@@ -233,7 +234,16 @@ const hizliSorular = [
 // ═════════════════════════════════════════════════════════════════════════════
 // ANA COMPONENT
 // ═════════════════════════════════════════════════════════════════════════════
-export default function App({ user, onLogout }) {
+// Misafirin giremeyeceği sayfalar ve giriş penceresinde gösterilecek gerekçe
+const KORUMALI_SAYFALAR = {
+  takip: 'Başvurularını takip etmek için',
+  'is-plani': 'İş planını kaydetmek için',
+  profil: 'Profilini oluşturmak için',
+  favoriler: 'Favorilerini görmek için',
+  guvenlik: 'Verilerini yönetmek için',
+};
+
+export default function App({ user, onLogout, girisIste: girisPenceresi, bekleyen, bekleyenBitti }) {
   // ── State ──────────────────────────────────────────────────────────────────
   const [dark, setDark] = useState(() => {
     try { return localStorage.getItem('fortuno-dark') === 'true'; } catch { return false; }
@@ -245,7 +255,8 @@ export default function App({ user, onLogout }) {
   const [filteredResults, setFilteredResults] = useState([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [isSkeletonLoading, setIsSkeletonLoading] = useState(false);
-  const [activeSection, setActiveSection] = useState('sihirbaz'); // Navbar.jsx'teki NAV_MENU / HESAP_MENU sayfa kimlikleri
+  // /gizlilik adresi doğrudan gizlilik politikasını açar (Google OAuth onayı herkese açık adres ister)
+  const [activeSection, setActiveSection] = useState(() => (window.location.pathname === '/gizlilik' ? 'gizlilik' : 'sihirbaz')); // Navbar.jsx'teki NAV_MENU / HESAP_MENU sayfa kimlikleri
   const [favorites, setFavorites] = useState([]);
   const [heartPoppingId, setHeartPoppingId] = useState(null);
   const [confettiActive, setConfettiActive] = useState(false);
@@ -271,6 +282,12 @@ export default function App({ user, onLogout }) {
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatMessages, isLoading]);
+
+  // Adres çubuğu: yalnızca gizlilik politikasının kendi adresi var, diğer sayfalar "/"
+  useEffect(() => {
+    const yol = activeSection === 'gizlilik' ? '/gizlilik' : '/';
+    if (window.location.pathname !== yol) window.history.replaceState(null, '', yol);
+  }, [activeSection]);
 
   // Sohbet paneli ESC ile kapanır
   useEffect(() => {
@@ -310,8 +327,9 @@ export default function App({ user, onLogout }) {
     setTimeout(bitir, 900);
   }, []);
 
-  // Kullanıcı verilerini sunucudan yükle
+  // Kullanıcı verilerini sunucudan yükle (misafirde yüklenecek kişisel veri yok)
   useEffect(() => {
+    if (!user) return;
     api.favorites.list('program').then(({ ids }) => setFavorites(ids)).catch(() => {});
     api.kanban.get().then(({ cards }) => setTakiptekiler(cards.map(c => c.id))).catch(() => {});
     api.profile.get().then(({ profile }) => {
@@ -319,13 +337,13 @@ export default function App({ user, onLogout }) {
       const { sektor: s, profilTipi: p, asama: a, medeniDurum: m } = profile;
       if (s && p && a && m) aramaYap({ sektor: s, profil: p, asama: a, medeniDurum: m }, { sessiz: true });
     }).catch(() => {});
-  }, [profiliUygula, aramaYap]);
+  }, [user, profiliUygula, aramaYap]);
 
   // Her girişte sohbet sıfırdan başlar: eski mesajlar yüklenmez, sunucudaki kayıt silinir
   // (aksi halde yapay zeka eski konuşmaları bağlam olarak kullanmaya devam ederdi).
   useEffect(() => {
-    api.chat.clear().catch(() => {});
-  }, []);
+    if (user) api.chat.clear().catch(() => {});
+  }, [user]);
 
   // Confetti CSS inject (one-time)
   useEffect(() => {
@@ -349,8 +367,15 @@ export default function App({ user, onLogout }) {
 
 
   // ── Handlers ───────────────────────────────────────────────────────────────
+  // Giriş penceresini açar; sihirbazdaki seçimler kayıttan sonra profile aktarılsın diye eklenir.
+  const girisIste = (istek = {}) => girisPenceresi?.({ ...istek, kriterler: { sektor, profil, asama, medeniDurum } });
+
   // Programı Başvurularım panosuna "İlgileniyorum" olarak ekler (başvuru kurumda yapılır)
   const takibeEkle = async (item) => {
+    if (!user) {
+      girisIste({ sebep: 'Bu programı Başvurularım panona eklemek için', islem: { tur: 'takip', item } });
+      return;
+    }
     setTakibeEkleniyor(item.id);
     try {
       await api.kanban.add({ programId: item.id, title: item.title, institution: item.institution, amount: item.amount, link: item.link });
@@ -363,12 +388,20 @@ export default function App({ user, onLogout }) {
 
   // anchor verilirse sayfa çizildikten sonra o bölüme kaydırılır (ör. footer → SSS)
   const goToSection = (id, anchor) => {
+    if (!user && KORUMALI_SAYFALAR[id]) {
+      girisIste({ sebep: KORUMALI_SAYFALAR[id], hedef: id });
+      return;
+    }
     setActiveSection(id);
     if (!anchor) { window.scrollTo({ top: 0 }); return; }
     setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   };
 
-  const toggleFav = useCallback((id) => {
+  const toggleFav = (id) => {
+    if (!user) {
+      girisIste({ sebep: 'Favorilere eklemek için', islem: { tur: 'favori', id } });
+      return;
+    }
     // İyimser güncelleme: arayüz hemen değişir, sunucu yanıtıyla senkronlanır
     const isFav = favorites.includes(id);
     setFavorites(prev => isFav ? prev.filter(f => f !== id) : [...prev, id]);
@@ -377,7 +410,33 @@ export default function App({ user, onLogout }) {
       .catch(() => api.favorites.list('program').then(({ ids }) => setFavorites(ids)).catch(() => {}));
     setHeartPoppingId(id);
     setTimeout(() => setHeartPoppingId(null), 350);
-  }, [favorites]);
+  };
+
+  const sohbetiAcKapat = () => {
+    if (!user && !isChatOpen) {
+      girisIste({ sebep: 'FortunoAI ile sohbet etmek için', islem: { tur: 'sohbet' } });
+      return;
+    }
+    setIsChatOpen(o => !o);
+  };
+
+  // Girişten hemen sonra: misafirken istenen sayfayı aç / yarım kalan işlemi tamamla.
+  // (StrictMode effect'i iki kez çalıştırabildiği için ref ile tek sefer garanti edilir.)
+  const bekleyenYapildi = useRef(false);
+  useEffect(() => {
+    if (!user || !bekleyen || bekleyenYapildi.current) return;
+    bekleyenYapildi.current = true;
+    const { hedef, islem } = bekleyen;
+    bekleyenBitti?.();
+    if (hedef) setActiveSection(hedef);
+    if (islem?.tur === 'favori') {
+      api.favorites.add('program', islem.id).then(({ ids }) => setFavorites(ids)).catch(() => {});
+    } else if (islem?.tur === 'takip') {
+      takibeEkle(islem.item);
+    } else if (islem?.tur === 'sohbet') {
+      setIsChatOpen(true);
+    }
+  }, [user, bekleyen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sonuçlardan "en fazla ne kadar destek" özeti (eski Hibe Hesaplayıcı'nın yerini alır)
   const destekOzeti = useMemo(() => {
@@ -469,8 +528,9 @@ export default function App({ user, onLogout }) {
         setDark={setDark}
         user={user}
         onLogout={onLogout}
+        onGiris={(mod) => girisIste({ mod })}
       />
-      <HatirlatmaBandi dark={dark} onPanoyaGit={() => goToSection('takip')} />
+      {user && <HatirlatmaBandi dark={dark} onPanoyaGit={() => goToSection('takip')} />}
 
       {/* ── HERO ────────────────────────────────────────────────────────────── */}
       {showSihirbaz && (
@@ -906,7 +966,7 @@ export default function App({ user, onLogout }) {
       )}
 
       {/* ── EĞİTİM PORTALI ────────────────────────────────────────────────── */}
-      {showEgitim && <EgitimPortali dark={dark} />}
+      {showEgitim && <EgitimPortali dark={dark} user={user} />}
 
       {/* ── FUAR DESTEKLERİ ──────────────────────────────────────────────────── */}
       {(showFuar || showGuncel) && (
@@ -921,7 +981,7 @@ export default function App({ user, onLogout }) {
           </div>
         </div>
       )}
-      {showFuar && <FuarDestekleri dark={dark} />}
+      {showFuar && <FuarDestekleri dark={dark} user={user} girisIste={girisIste} />}
 
       {/* ── PROFİL DÜZENLE ───────────────────────────────────────────────────── */}
       {showProfil && <ProfilDuzenle dark={dark} onProfilChange={profiliUygula} />}
@@ -930,7 +990,15 @@ export default function App({ user, onLogout }) {
       {showGuncel && <GuncelDuyurular dark={dark} />}
 
       {/* ── GİZLİLİK & GÜVENLİK ──────────────────────────────────────────── */}
-      {showGuvenlik && <GizlilikGuvenlik dark={dark} onHesapSilindi={onLogout} />}
+      {showGuvenlik && <GizlilikGuvenlik dark={dark} user={user} onHesapSilindi={onLogout} />}
+
+      {/* ── GİZLİLİK POLİTİKASI (herkese açık, /gizlilik) ─────────────────── */}
+      {activeSection === 'gizlilik' && (
+        <section className="mx-auto max-w-4xl px-4 py-12">
+          <h2 className="text-3xl font-black mb-6">Gizlilik Politikası</h2>
+          <GizlilikPolitikasi dark={dark} card={card} />
+        </section>
+      )}
 
       {/* ── HAKKIMIZDA / İLETİŞİM / ŞARTLAR (içerikler hazırlanacak) ────────── */}
       <BilgiSayfasi sayfa={activeSection} dark={dark} />
@@ -973,7 +1041,7 @@ export default function App({ user, onLogout }) {
           <div className="mt-10 flex flex-col gap-4 border-t border-bronz-800 pt-6 text-sm text-bronz-200 md:flex-row md:items-center md:justify-between">
             <p>© 2026 Fortuno. Tüm hakları saklıdır.</p>
             <div className="flex items-center gap-4">
-              <button onClick={() => goToSection('guvenlik', 'gizlilik-politikasi')} className="transition hover:text-white">Gizlilik</button>
+              <button onClick={() => goToSection('gizlilik')} className="transition hover:text-white">Gizlilik</button>
               <button onClick={() => goToSection('sartlar')} className="transition hover:text-white">Şartlar</button>
               <button onClick={() => goToSection('iletisim')} className="transition hover:text-white">İletişim</button>
             </div>
@@ -1080,7 +1148,7 @@ export default function App({ user, onLogout }) {
 
         <button
           id="open-chat-btn"
-          onClick={() => setIsChatOpen(!isChatOpen)}
+          onClick={sohbetiAcKapat}
           className="bg-bronz-600 text-white p-4 rounded-full shadow-2xl hover:scale-105 transition-all flex items-center justify-center"
         >
           {isChatOpen ? <X className="w-6 h-6" /> : <MessageSquare className="w-6 h-6" />}

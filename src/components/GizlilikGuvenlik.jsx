@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { bugunYerel } from '../tarih';
 import { Shield, Lock, Download, Trash2, Eye, EyeOff, CheckCircle2, AlertTriangle, FileText, Key, Database, Cookie, Loader2 } from 'lucide-react';
 import { api } from '../api';
+import GizlilikPolitikasi from './GizlilikPolitikasi';
 
-export default function GizlilikGuvenlik({ dark, onHesapSilindi }) {
+export default function GizlilikGuvenlik({ dark, user, onHesapSilindi }) {
   const [veriler, setVeriler] = useState(null);
   const [goster, setGoster] = useState(false);
   const [silOnay, setSilOnay] = useState(false);
@@ -13,6 +14,9 @@ export default function GizlilikGuvenlik({ dark, onHesapSilindi }) {
   const [indirildi, setIndirildi] = useState(false);
   const [profilVar, setProfilVar] = useState(false);
   const [basvuruSayisi, setBasvuruSayisi] = useState(0);
+  // Yalnızca Google ile açılmış hesapta şifre yok; onay için "SİL" yazılır
+  const sifreli = user?.hasPassword !== false;
+  const silHazir = sifreli ? Boolean(silSifre) : silSifre === 'SİL';
 
   // ── Veri durumunu kontrol et ───────────────────────────────────────────────
   useEffect(() => {
@@ -61,11 +65,11 @@ export default function GizlilikGuvenlik({ dark, onHesapSilindi }) {
 
   // ── Hesabı ve Tüm Verileri Sil ────────────────────────────────────────────
   const handleSil = async () => {
-    if (!silSifre) return;
+    if (!silHazir) return;
     setSiliniyor(true);
     setHata('');
     try {
-      await api.account.remove(silSifre);
+      await api.account.remove(sifreli ? { password: silSifre } : { onay: silSifre });
       onHesapSilindi?.();
     } catch (err) {
       setHata(err.message);
@@ -242,12 +246,12 @@ export default function GizlilikGuvenlik({ dark, onHesapSilindi }) {
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <input
-                type="password" autoComplete="current-password" value={silSifre}
-                onChange={e => setSilSifre(e.target.value)} placeholder="Onay için şifreniz"
+                type={sifreli ? 'password' : 'text'} autoComplete={sifreli ? 'current-password' : 'off'} value={silSifre}
+                onChange={e => setSilSifre(e.target.value)} placeholder={sifreli ? 'Onay için şifreniz' : 'Onay için SİL yazın'}
                 className="rounded-lg border border-red-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-300"
               />
               <button
-                onClick={handleSil} disabled={!silSifre || siliniyor}
+                onClick={handleSil} disabled={!silHazir || siliniyor}
                 className="flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-lg bg-red-700 text-white hover:bg-red-800 transition disabled:opacity-50"
               >
                 {siliniyor && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Evet, Kalıcı Olarak Sil
@@ -281,24 +285,7 @@ export default function GizlilikGuvenlik({ dark, onHesapSilindi }) {
         )}
       </div>
 
-      {/* ── Gizlilik Politikası ────────────────────────────────────── */}
-      <div id="gizlilik-politikasi" className={`${card} border rounded-2xl shadow-lg p-6 scroll-mt-24`}>
-        <h3 className={`text-lg font-black mb-4 flex items-center gap-2 ${text}`}>
-          <FileText className="w-5 h-5 text-slate-900" /> Gizlilik Politikası
-        </h3>
-        <div className={`prose prose-sm max-w-none ${dark ? 'prose-invert' : ''}`}>
-          <div className={`space-y-3 text-xs leading-relaxed ${sub}`}>
-            <p><strong className={text}>1. Toplanan Veriler:</strong> Ad, soyad, yaş, telefon numarası, e-posta, şehir, sektör bilgisi, girişim aşaması ve medeni durum bilgileri.</p>
-            <p><strong className={text}>2. Veri İşleme Amacı:</strong> Kullanıcılara uygun destek programlarını eşleştirmek ve başvuru süreçlerini kolaylaştırmak.</p>
-            <p><strong className={text}>3. Veri Saklama:</strong> Veriler, kullanıcı hesabına bağlı olarak platformun sunucusundaki veritabanında saklanır. Şifreler geri döndürülemez biçimde hash'lenir. Hesap silinene kadar saklanır.</p>
-            <p><strong className={text}>4. Üçüncü Taraflar:</strong> Verileriniz satılmaz veya pazarlama amacıyla paylaşılmaz. FortunoAI sohbetine yazılan mesajlar, yanıt üretimi için Google Gemini servisine iletilir. Canlı haber akışı için yalnızca kamuya açık RSS beslemeleri okunur.</p>
-            <p><strong className={text}>5. Çerezler:</strong> Yalnızca oturumu sürdürmek için zorunlu bir oturum çerezi kullanılır. Reklam veya takip çerezi kullanılmaz. Tema tercihi tarayıcınızda saklanır.</p>
-            <p><strong className={text}>6. Veri Silme:</strong> Kullanıcı istediği zaman "Hesabımı ve Tüm Verilerimi Sil" butonu ile hesabını ve tüm verilerini kalıcı olarak silebilir.</p>
-            <p><strong className={text}>7. Veri Taşınabilirliği:</strong> KVKK madde 11 kapsamında verilerinizi JSON formatında indirme hakkınız bulunmaktadır.</p>
-            <p><strong className={text}>8. İletişim:</strong> Veri güvenliği ile ilgili sorularınız için platform yönetimiyle iletişime geçebilirsiniz.</p>
-          </div>
-        </div>
-      </div>
+      <GizlilikPolitikasi dark={dark} card={card} />
     </div>
   );
 }

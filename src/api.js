@@ -53,6 +53,8 @@ export const api = {
     login: (email, password) => post('/auth/login', { email, password }),
     register: (email, password) => post('/auth/register', { email, password }),
     logout: () => post('/auth/logout'),
+    config: () => get('/auth/config'),
+    google: (credential) => post('/auth/google', { credential }),
   },
   profile: {
     get: () => get('/profile'),
@@ -91,6 +93,6 @@ export const api = {
   },
   account: {
     exportData: () => get('/account/export'),
-    remove: (password) => del('/account', { password }),
+    remove: ({ password, onay } = {}) => del('/account', { password, onay }),
   },
 };

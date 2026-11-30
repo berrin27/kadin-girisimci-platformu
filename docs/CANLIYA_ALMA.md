@@ -20,6 +20,7 @@ kullanıcı verisi silinir.
 |---|---|
 | `JWT_SECRET` | Uzun rastgele değer — üretmek için: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `GEMINI_API_KEY` | Google AI Studio'dan yeni anahtar (boş bırakılırsa sohbet hazır yanıtlarla çalışır) |
+| `GOOGLE_CLIENT_ID` | "Google ile devam et" için Web OAuth Client ID (boş bırakılırsa Google butonu görünmez) |
 
 `DB_PATH` gerekmez: sunucu Railway'in verdiği `RAILWAY_VOLUME_MOUNT_PATH`'e
 (volume'a) otomatik yazar. Deploy Logs'ta `[db] veritabanı: /data/fortuno.db`

@@ -4,8 +4,9 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { db } from '../db.js';
 import {
-  hashPassword, verifyPassword, setSessionCookie, clearSessionCookie, requireAuth,
+  hashPassword, verifyPassword, setSessionCookie, clearSessionCookie, sessionUserId, publicUser,
 } from '../auth.js';
+import { GOOGLE_CLIENT_ID, verifyGoogleToken } from '../google.js';
 import { email, str, ValidationError } from '../validate.js';
 
 const router = Router();
@@ -39,7 +40,7 @@ router.post('/register', authLimiter, async (req, res) => {
   db.prepare('INSERT INTO profiles (user_id) VALUES (?)').run(userId);
 
   setSessionCookie(res, userId);
-  res.status(201).json({ user: { id: userId, email: mail } });
+  res.status(201).json({ user: publicUser(userId) });
 });
 
 router.post('/login', authLimiter, async (req, res) => {
@@ -48,12 +49,59 @@ router.post('/login', authLimiter, async (req, res) => {
 
   const user = db.prepare('SELECT id, email, password_hash FROM users WHERE email = ?').get(mail);
   // Kullanıcı yoksa da aynı mesaj — hangi e-postaların kayıtlı olduğu sızmasın.
+  if (user && !user.password_hash) {
+    // Kayıt uç noktası e-postanın varlığını zaten söylediği için bu bilgi yeni bir sızıntı değil.
+    return res.status(401).json({ error: 'Bu hesap Google ile açılmış. "Google ile devam et" butonunu kullan.' });
+  }
   if (!user || !(await verifyPassword(password, user.password_hash))) {
     return res.status(401).json({ error: 'E-posta veya şifre hatalı.' });
   }
 
   setSessionCookie(res, user.id);
-  res.json({ user: { id: user.id, email: user.email } });
+  res.json({ user: publicUser(user.id) });
+});
+
+// Arayüzün Google butonunu gösterip göstermeyeceğini belirler.
+router.get('/config', (req, res) => {
+  res.json({ googleClientId: GOOGLE_CLIENT_ID });
+});
+
+// Google ID token ile giriş/kayıt. Aynı e-postayla şifreli hesap varsa ona bağlanır
+// (Google e-postanın sahibini doğrulamış olur).
+router.post('/google', authLimiter, async (req, res) => {
+  if (!GOOGLE_CLIENT_ID) return res.status(503).json({ error: 'Google ile giriş şu an kullanılamıyor.' });
+  const credential = str(req.body?.credential, { max: 4096, required: true, field: 'Google kimliği' });
+
+  let google;
+  try {
+    google = await verifyGoogleToken(credential);
+  } catch (err) {
+    console.warn(`[auth] Google token reddedildi (${String(err.code || err.message).slice(0, 80)})`);
+    return res.status(401).json({ error: 'Google ile giriş doğrulanamadı, lütfen tekrar dene.' });
+  }
+
+  let user = db.prepare('SELECT id FROM users WHERE google_sub = ?').get(google.sub);
+  let created = false;
+  if (!user) {
+    user = db.prepare('SELECT id, google_sub FROM users WHERE email = ?').get(google.email);
+    if (user?.google_sub) {
+      // E-posta başka bir Google hesabına bağlı (Google hesabının e-postası değişmiş olabilir)
+      return res.status(409).json({ error: 'Bu e-posta başka bir Google hesabına bağlı.' });
+    }
+    if (user) {
+      db.prepare('UPDATE users SET google_sub = ? WHERE id = ?').run(google.sub, user.id);
+    } else {
+      const { lastInsertRowid } = db
+        .prepare("INSERT INTO users (email, password_hash, google_sub) VALUES (?, '', ?)")
+        .run(google.email, google.sub);
+      user = { id: Number(lastInsertRowid) };
+      db.prepare('INSERT INTO profiles (user_id) VALUES (?)').run(user.id);
+      created = true;
+    }
+  }
+
+  setSessionCookie(res, user.id);
+  res.status(created ? 201 : 200).json({ user: publicUser(user.id) });
 });
 
 router.post('/logout', (req, res) => {
@@ -61,9 +109,10 @@ router.post('/logout', (req, res) => {
   res.json({ ok: true });
 });
 
-router.get('/me', requireAuth, (req, res) => {
-  const user = db.prepare('SELECT id, email, created_at FROM users WHERE id = ?').get(req.userId);
-  res.json({ user: { id: user.id, email: user.email, createdAt: user.created_at } });
+// Misafir ziyaretçide de 200 döner: { user: null }
+router.get('/me', (req, res) => {
+  const id = sessionUserId(req, res);
+  res.json({ user: typeof id === 'number' ? publicUser(id) : null });
 });
 
 export default router;

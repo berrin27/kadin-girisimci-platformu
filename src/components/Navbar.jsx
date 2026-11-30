@@ -46,7 +46,7 @@ function useAcilirMenu() {
   return [acik, setAcik, ref];
 }
 
-export default function Navbar({ activeSection, onNavigate, favoriSayisi, dark, setDark, user, onLogout }) {
+export default function Navbar({ activeSection, onNavigate, favoriSayisi, dark, setDark, user, onLogout, onGiris }) {
   const [mobilAcik, setMobilAcik] = useState(false);
   const [araclarAcik, setAraclarAcik, araclarRef] = useAcilirMenu();
   const [hesapAcik, setHesapAcik, hesapRef] = useAcilirMenu();
@@ -140,8 +140,22 @@ export default function Navbar({ activeSection, onNavigate, favoriSayisi, dark, 
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
 
+          {/* ── Misafir: giriş / kayıt ── */}
+          {!user && (
+            <div className="hidden items-center gap-2 sm:flex">
+              <button id="giris-btn" type="button" onClick={() => onGiris('giris')}
+                className={`rounded-full px-3.5 py-2 text-sm font-semibold transition ${dark ? 'text-slate-200 hover:bg-slate-700' : 'text-krem-50 hover:bg-bronz-800'}`}>
+                Giriş Yap
+              </button>
+              <button id="kayit-btn" type="button" onClick={() => onGiris('kayit')}
+                className="rounded-full bg-defne-100 px-4 py-2 text-sm font-bold text-defne-800 transition hover:bg-white">
+                Ücretsiz Kayıt Ol
+              </button>
+            </div>
+          )}
+
           {/* ── Hesabım ── */}
-          <div className="relative hidden lg:block" ref={hesapRef}>
+          {user && <div className="relative hidden lg:block" ref={hesapRef}>
             <button
               id="hesabim-btn"
               type="button"
@@ -167,7 +181,7 @@ export default function Navbar({ activeSection, onNavigate, favoriSayisi, dark, 
                 </button>
               </div>
             )}
-          </div>
+          </div>}
 
           <button
             id="mobile-menu-btn"
@@ -201,6 +215,12 @@ export default function Navbar({ activeSection, onNavigate, favoriSayisi, dark, 
               </div>
             </div>
           ))}
+          {!user ? (
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => { setMobilAcik(false); onGiris('giris'); }} className={mobilOgeCls(false)}>Giriş Yap</button>
+              <button type="button" onClick={() => { setMobilAcik(false); onGiris('kayit'); }} className={mobilOgeCls(true)}>Ücretsiz Kayıt Ol</button>
+            </div>
+          ) : (<>
           <p className={grupBaslik}>Hesabım · <span className="normal-case tracking-normal font-semibold">{user.email}</span></p>
           <div className="grid grid-cols-2 gap-2">
             {HESAP_MENU.map(h => (
@@ -212,6 +232,7 @@ export default function Navbar({ activeSection, onNavigate, favoriSayisi, dark, 
               <LogOut className="h-4 w-4" /> Çıkış yap
             </button>
           </div>
+          </>)}
         </div>
       )}
     </nav>
