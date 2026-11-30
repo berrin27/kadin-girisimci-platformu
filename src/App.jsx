@@ -318,10 +318,13 @@ export default function App({ user, onLogout }) {
       const { sektor: s, profilTipi: p, asama: a, medeniDurum: m } = profile;
       if (s && p && a && m) aramaYap({ sektor: s, profil: p, asama: a, medeniDurum: m }, { sessiz: true });
     }).catch(() => {});
-    api.chat.history()
-      .then(({ messages }) => { if (messages.length) setChatMessages([CHAT_WELCOME, ...messages]); })
-      .catch(() => {});
   }, [profiliUygula, aramaYap]);
+
+  // Her girişte sohbet sıfırdan başlar: eski mesajlar yüklenmez, sunucudaki kayıt silinir
+  // (aksi halde yapay zeka eski konuşmaları bağlam olarak kullanmaya devam ederdi).
+  useEffect(() => {
+    api.chat.clear().catch(() => {});
+  }, []);
 
   // Confetti CSS inject (one-time)
   useEffect(() => {

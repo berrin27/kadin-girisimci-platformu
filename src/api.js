@@ -72,7 +72,6 @@ export const api = {
     remove: (kind, id) => del(`/favorites/${kind}/${encodeURIComponent(id)}`),
   },
   chat: {
-    history: () => get('/chat'),
     send: (message, { useHistory = true } = {}) => post('/chat', { message, useHistory }),
     clear: () => del('/chat'),
   },
