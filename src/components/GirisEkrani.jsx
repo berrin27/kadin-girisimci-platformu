@@ -136,7 +136,7 @@ export default function GirisEkrani({ sebep, ilkMod = 'kayit', onAuthenticated, 
           <div className="mb-5 flex items-center gap-3">
             <FortunoLogo size={40} />
             <div>
-              <div className="text-sm font-black tracking-[0.18em] text-bronz-700">FORTUNO</div>
+              <div className="text-sm font-black uppercase tracking-[0.18em] text-bronz-700">Fortuno</div>
               <div className="text-[9px] font-semibold uppercase tracking-[0.28em] text-slate-500">Women Tech AI</div>
             </div>
           </div>

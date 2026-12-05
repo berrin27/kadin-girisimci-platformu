@@ -87,7 +87,7 @@ export default function Navbar({ activeSection, onNavigate, favoriSayisi, dark, 
         <button type="button" onClick={() => git('sihirbaz')} className="flex items-center gap-3 text-left" aria-label="Ana sayfa">
           <FortunoLogo size={44} />
           <div>
-            <div className="text-lg font-black tracking-[0.18em] text-white">FORTUNO</div>
+            <div className="text-lg font-black uppercase tracking-[0.18em] text-white">Fortuno</div>
             <div className="text-[10px] font-semibold uppercase tracking-[0.28em] text-bronz-100">Women Tech AI</div>
           </div>
         </button>

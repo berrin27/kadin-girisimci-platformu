@@ -713,7 +713,7 @@ export default function App({ user, onLogout, girisIste: girisPenceresi, bekleye
                 <div key="no-results" className="flex flex-col items-center justify-center text-center pt-16 px-4">
                   <p className="text-red-500 font-bold mb-2">Tam Birebir Eşleşen Paket Bulunamadı.</p>
                   <p className={`text-sm max-w-sm ${subtext}`}>
-                    Girdiğiniz kriter kombinasyonuna ait hibe paketi bulunamadı. Lütfen chatbot mentörümüz FortunoAI'a danışarak KOSGEB veya TÜBİTAK detaylarını öğrenin.
+                    Girdiğiniz kriter kombinasyonuna ait hibe paketi bulunamadı. Lütfen chatbot mentörümüz FortunoAI ile konuşarak KOSGEB veya TÜBİTAK detaylarını öğrenin.
                   </p>
                 </div>
               ) : (
@@ -1011,7 +1011,7 @@ export default function App({ user, onLogout, girisIste: girisPenceresi, bekleye
               <div className="flex items-center gap-3">
                 <FortunoLogo size={44} />
                 <div>
-                  <div className="text-lg font-black tracking-[0.18em] text-bronz-200">FORTUNO</div>
+                  <div className="text-lg font-black uppercase tracking-[0.18em] text-bronz-200">Fortuno</div>
                   <div className="text-[10px] font-semibold uppercase tracking-[0.28em] text-bronz-200">Women Tech AI</div>
                 </div>
               </div>

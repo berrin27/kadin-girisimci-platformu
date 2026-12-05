@@ -141,7 +141,7 @@ export default function GizlilikGuvenlik({ dark, user, onHesapSilindi }) {
             {
               ikon: <Shield className="w-5 h-5 text-amber-500" />,
               baslik: 'Yapay Zekâ Sohbeti',
-              aciklama: 'FortunoAI\'ye yazdığınız mesajlar, yanıt üretilebilmesi için Google Gemini servisine iletilir. Sohbete kimlik numarası, banka bilgisi gibi hassas veriler yazmamanızı öneririz.',
+              aciklama: 'FortunoAI sohbetine yazdığınız mesajlar, yanıt üretilebilmesi için Google Gemini servisine iletilir. Sohbete kimlik numarası, banka bilgisi gibi hassas veriler yazmamanızı öneririz.',
             },
           ].map((item, i) => (
             <div key={i} className={`${detayBg} border rounded-xl p-4 flex items-start gap-3`}>
